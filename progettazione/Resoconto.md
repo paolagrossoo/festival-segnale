@@ -15,3 +15,9 @@ Gestione degli stati UI: Visualizzazione di messaggi accessibili (role="status" 
 Consumo API esterna: Aggiunta della sezione "Meteo a Torino adesso" collegata tramite fetch all'endpoint pubblico di Open-Meteo per mostrare temperatura, velocità del vento e orario di rilevazione.
 Trasparenza e gestione errori: Inserimento della nota esplicativa (condizioni attuali e non previsioni per il festival), del credito con link alla fonte (Open-Meteo, CC BY 4.0) e di un blocco try/catch che isola eventuali errori di rete senza bloccare mappa e carosello.
 Layout responsive: Rimozione del vincolo di larghezza massima su .meteo-card e impostazione di una griglia fluida affinché il riquadro occupi il 100% del contenitore e si adatti a desktop, tablet e smartphone.
+
+## Sezione 2
+
+1. Conversione dei File JSON e verifica in CSV: Trasformazione di eventi.json e sedi.json in dati/eventi.csv e dati/sedi.csv (codifica UTF-8, intestazioni nella prima riga, gestione delle virgole nei campi testuali, verifica dell'integrità degli ID e segnalazione della parentesi quadra [ mancante all'inizio del JSON incollato).
+
+2. Aggiornamento dello script per leggere i dati pubblicati su Google Fogli convertendo gli URL da /pubhtml a /pub?...&output=csv, integrando la libreria Papa Parse da CDN e trattando tutti gli identificativi (id e sede_id) come stringhe ripulite da spazi superflui.
