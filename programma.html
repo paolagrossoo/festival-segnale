@@ -30,7 +30,7 @@
       <p class="reading-text">Il venerdì esploriamo lettere, materiali e immagini. Il sabato incontriamo oggetti, mappe e progetti condivisi. Scopri gli appuntamenti e i luoghi del festival.</p>
     </section>
 
-   <section class="content-section" aria-labelledby="titolo-eventi">
+    <section class="content-section" aria-labelledby="titolo-eventi">
       <h2 id="titolo-eventi">Gli appuntamenti</h2>
 
       <p id="stato" class="stato" role="status" hidden></p>
@@ -45,9 +45,10 @@
 
   <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script>
-    const URL_EVENTI = "dati/eventi.json";
-    const URL_SEDI = "dati/sedi.json";
+    const URL_EVENTI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPTe9dApjUxsbzaXUldRAg2e4XWi9kiPnGOTyYniVO5NxQvOIJ37yHp6Tpao5Bf8mT8iw659qkMlEy/pub?gid=0&single=true&output=csv";
+    const URL_SEDI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPTe9dApjUxsbzaXUldRAg2e4XWi9kiPnGOTyYniVO5NxQvOIJ37yHp6Tpao5Bf8mT8iw659qkMlEy/pub?gid=1428051110&single=true&output=csv";
     const SEDE_MANCANTE = "Sede da definire";
 
     const elenco = document.getElementById("elenco-eventi");
@@ -67,33 +68,44 @@
       stato.textContent = "";
     }
 
-    /* ---------- Caricamento dei dati ---------- */
+    /* ---------- Caricamento dei dati CSV ---------- */
 
-    function erroreFile(url) {
-      const errore = new Error("File non leggibile: " + url);
-      errore.file = url;
+    function erroreFile(nomeSorgente) {
+      const errore = new Error("Dati non leggibili: " + nomeSorgente);
+      errore.sorgente = nomeSorgente;
       return errore;
     }
 
-    async function caricaJson(url) {
+    async function caricaCsv(url, nomeSorgente) {
       let risposta;
       try {
         risposta = await fetch(url);
       } catch {
-        throw erroreFile(url);
+        throw erroreFile(nomeSorgente);
       }
+
       if (!risposta.ok) {
-        throw erroreFile(url);
+        throw erroreFile(nomeSorgente);
       }
-      try {
-        const dati = await risposta.json();
-        if (!Array.isArray(dati)) {
-          throw new Error("Formato non valido");
-        }
-        return dati;
-      } catch {
-        throw erroreFile(url);
+
+      const testoCsv = await risposta.text();
+
+      if (typeof Papa === "undefined") {
+        throw erroreFile(nomeSorgente);
       }
+
+      const risultato = Papa.parse(testoCsv, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.trim(),
+        transform: (valore) => valore.trim()
+      });
+
+      if (!Array.isArray(risultato.data)) {
+        throw erroreFile(nomeSorgente);
+      }
+
+      return risultato.data;
     }
 
     /* ---------- Costruzione delle schede ---------- */
@@ -140,7 +152,8 @@
       corpo.append(crea("h3", "", evento.titolo || "Evento senza titolo"));
       corpo.append(crea("p", "", evento.descrizione || ""));
 
-      const nomeSede = nomiSedi.get(evento.sede_id) || SEDE_MANCANTE;
+      const idSede = String(evento.sede_id || "").trim();
+      const nomeSede = nomiSedi.get(idSede) || SEDE_MANCANTE;
       const luogo = crea("p", "event-place");
       luogo.append(crea("strong", "", "Sede:"), " " + nomeSede);
       corpo.append(luogo);
@@ -156,8 +169,8 @@
 
       try {
         const [eventi, sedi] = await Promise.all([
-          caricaJson(URL_EVENTI),
-          caricaJson(URL_SEDI)
+          caricaCsv(URL_EVENTI, "eventi"),
+          caricaCsv(URL_SEDI, "sedi")
         ]);
 
         if (eventi.length === 0) {
@@ -165,7 +178,9 @@
           return;
         }
 
-        const nomiSedi = new Map(sedi.map((sede) => [sede.id, sede.nome]));
+        const nomiSedi = new Map(
+          sedi.map((sede) => [String(sede.id || "").trim(), sede.nome])
+        );
 
         // Ordine cronologico: prima per data, poi per orario
         const ordinati = [...eventi].sort((a, b) =>
@@ -176,8 +191,8 @@
         elenco.replaceChildren(...schede);
         nascondiStato();
       } catch (errore) {
-        const messaggio = errore.file
-          ? `Non è stato possibile leggere il file ${errore.file}. Riprova più tardi.`
+        const messaggio = errore.sorgente
+          ? `Non è stato possibile leggere l'elenco ${errore.sorgente}. Riprova più tardi.`
           : "Non è stato possibile mostrare il programma. Riprova più tardi.";
         mostraStato(messaggio, true);
       } finally {
