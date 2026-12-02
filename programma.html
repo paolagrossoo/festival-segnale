@@ -45,14 +45,18 @@
 
   <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
   <script>
-    const URL_EVENTI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPTe9dApjUxsbzaXUldRAg2e4XWi9kiPnGOTyYniVO5NxQvOIJ37yHp6Tpao5Bf8mT8iw659qkMlEy/pub?gid=0&single=true&output=csv";
-    const URL_SEDI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPTe9dApjUxsbzaXUldRAg2e4XWi9kiPnGOTyYniVO5NxQvOIJ37yHp6Tpao5Bf8mT8iw659qkMlEy/pub?gid=1428051110&single=true&output=csv";
+    const SUPABASE_URL = "https://ovgesmfpwguisohapzls.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_5ShFC0KJTkPWxDg4B651DQ_u9jCDyOn";
     const SEDE_MANCANTE = "Sede da definire";
 
     const elenco = document.getElementById("elenco-eventi");
     const stato = document.getElementById("stato");
+
+    const clientSupabase = typeof window.supabase !== "undefined"
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
 
     /* ---------- Messaggi di stato ---------- */
 
@@ -68,44 +72,31 @@
       stato.textContent = "";
     }
 
-    /* ---------- Caricamento dei dati CSV ---------- */
+    /* ---------- Caricamento dei dati da Supabase ---------- */
 
-    function erroreFile(nomeSorgente) {
-      const errore = new Error("Dati non leggibili: " + nomeSorgente);
-      errore.sorgente = nomeSorgente;
+    function erroreTabella(nomeTabella) {
+      const errore = new Error("Dati non leggibili: " + nomeTabella);
+      errore.sorgente = nomeTabella;
       return errore;
     }
 
-    async function caricaCsv(url, nomeSorgente) {
+    async function caricaTabella(nomeTabella) {
+      if (!clientSupabase) {
+        throw erroreTabella(nomeTabella);
+      }
+
       let risposta;
       try {
-        risposta = await fetch(url);
+        risposta = await clientSupabase.from(nomeTabella).select("*");
       } catch {
-        throw erroreFile(nomeSorgente);
+        throw erroreTabella(nomeTabella);
       }
 
-      if (!risposta.ok) {
-        throw erroreFile(nomeSorgente);
+      if (risposta.error || !Array.isArray(risposta.data)) {
+        throw erroreTabella(nomeTabella);
       }
 
-      const testoCsv = await risposta.text();
-
-      if (typeof Papa === "undefined") {
-        throw erroreFile(nomeSorgente);
-      }
-
-      const risultato = Papa.parse(testoCsv, {
-        header: true,
-        skipEmptyLines: true,
-        transformHeader: (header) => header.trim(),
-        transform: (valore) => valore.trim()
-      });
-
-      if (!Array.isArray(risultato.data)) {
-        throw erroreFile(nomeSorgente);
-      }
-
-      return risultato.data;
+      return risposta.data;
     }
 
     /* ---------- Costruzione delle schede ---------- */
@@ -152,7 +143,7 @@
       corpo.append(crea("h3", "", evento.titolo || "Evento senza titolo"));
       corpo.append(crea("p", "", evento.descrizione || ""));
 
-      const idSede = String(evento.sede_id || "").trim();
+      const idSede = typeof evento.sede_id === "number" ? evento.sede_id : Number(evento.sede_id);
       const nomeSede = nomiSedi.get(idSede) || SEDE_MANCANTE;
       const luogo = crea("p", "event-place");
       luogo.append(crea("strong", "", "Sede:"), " " + nomeSede);
@@ -169,8 +160,8 @@
 
       try {
         const [eventi, sedi] = await Promise.all([
-          caricaCsv(URL_EVENTI, "eventi"),
-          caricaCsv(URL_SEDI, "sedi")
+          caricaTabella("eventi"),
+          caricaTabella("sedi")
         ]);
 
         if (eventi.length === 0) {
@@ -179,12 +170,15 @@
         }
 
         const nomiSedi = new Map(
-          sedi.map((sede) => [String(sede.id || "").trim(), sede.nome])
+          sedi.map((sede) => [
+            typeof sede.id === "number" ? sede.id : Number(sede.id),
+            sede.nome
+          ])
         );
 
         // Ordine cronologico: prima per data, poi per orario
         const ordinati = [...eventi].sort((a, b) =>
-          `${a.data} ${a.orario}`.localeCompare(`${b.data} ${b.orario}`)
+          `${a.data || ""} ${a.orario || ""}`.localeCompare(`${b.data || ""} ${b.orario || ""}`)
         );
 
         const schede = ordinati.map((evento) => creaScheda(evento, nomiSedi));
