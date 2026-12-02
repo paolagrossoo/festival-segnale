@@ -21,3 +21,16 @@ Layout responsive: Rimozione del vincolo di larghezza massima su .meteo-card e i
 1. Conversione dei File JSON e verifica in CSV: Trasformazione di eventi.json e sedi.json in dati/eventi.csv e dati/sedi.csv (codifica UTF-8, intestazioni nella prima riga, gestione delle virgole nei campi testuali, verifica dell'integrità degli ID e segnalazione della parentesi quadra [ mancante all'inizio del JSON incollato).
 
 2. Aggiornamento dello script per leggere i dati pubblicati su Google Fogli convertendo gli URL da /pubhtml a /pub?...&output=csv, integrando la libreria Papa Parse da CDN e trattando tutti gli identificativi (id e sede_id) come stringhe ripulite da spazi superflui.
+
+## Sezione 3#
+
+1. Configurazione del database Supabase:
+Creazione del progetto e modifica del nome nelle impostazioni generali (Project Settings > General).
+Importazione dei dati CSV nelle tabelle sedi ed eventi con verifica dei tipi di dato (int8, float8, text) e impostazione di id come chiave primaria.
+Creazione della chiave esterna (Foreign Key) tra eventi.sede_id e sedi.id.
+Configurazione dell'accesso in sola lettura tramite regole di Row Level Security (SELECT pubblico) e comandi SQL (GRANT SELECT per i ruoli anon e authenticated).
+Individuazione dell'URL del progetto e della publishable key in Project Settings > API Keys.
+
+2. Aggiornamento del codice del sito:
+programma.html: sostituzione di PapaParse con supabase-js da CDN per leggere eventi e sedi dal database, gestendo gli ID come valori numerici (int8).
+info.html: generazione dinamica della galleria Swiper (avviata dopo il caricamento delle immagini) e delle schede delle sedi con luogo, nome nel festival (senza etichette aggiuntive), indirizzo, link alle indicazioni stradali ed elenco degli eventi ospitati.
